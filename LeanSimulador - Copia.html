@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Simulador Push vs Pull - Lean</title>
+
+<style>
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(135deg, #f0f8ff, #e6f3ff);
+        margin: 0;
+        padding: 20px;
+        overflow-x: auto;
+    }
+    
+    .container {
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    
+    h1 {
+        text-align: center;
+        color: #0066cc;
+        margin-bottom: 10px;
+        font-size: 2.5em;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .subtitle {
+        text-align: center;
+        color: #666;
+        margin-bottom: 30px;
+        font-size: 1.2em;
+    }
+    
+    .controls {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .btn {
+        background: linear-gradient(45deg, #0066cc, #0080ff);
+        color: white;
+        border: none;
+        padding: 12px 25px;
+        border-radius: 25px;
+        cursor: pointer;
+        font-size: 1em;
+        font-weight: bold;
+        transition: all 0.3s ease;
+        box-shadow: 0 4px 15px rgba(0,102,204,0.3);
+    }
+    
+    .btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0,102,204,0.4);
+    }
+    
+    .btn:active {
+        transform: translateY(0);
+    }
+    
+    .btn-pausa {
+        background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+    }
+    
+    .btn-pausa.pausado {
+        background: linear-gradient(45deg, #4ecdc4, #6ee7db);
+    }
+    
+    .velocidade-controls {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+    
+    .btn-velocidade {
+        background: #ddd;
+        color: #333;
+        padding: 8px 15px;
+        font-size: 0.9em;
+    }
+    
+    .btn-velocidade.ativo {
+        background: linear-gradient(45deg, #0066cc, #0080ff);
+        color: white;
+    }
+    
+    .timer {
+        background: white;
+        padding: 10px 20px;
+        border-radius: 20px;
+        font-weight: bold;
+        color: #0066cc;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        font-size: 1.2em;
+    }
+    
+    .simulador-container {
+        display: flex;
+        gap: 20px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    
+    .sistema {
+        background: white;
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        width: 650px;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .sistema::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 5px;
+    }
+    
+    .sistema.push::before {
+        background: linear-gradient(90deg, #ff6b6b, #ff8e8e);
+    }
+    
+    .sistema.pull::before {
+        background: linear-gradient(90deg, #4ecdc4, #6ee7db);
+    }
+    
+    .sistema h2 {
+        text-align: center;
+        margin: 0 0 15px 0;
+        font-size: 1.5em;
+    }
+    
+    .sistema.push h2 {
+        color: #ff6b6b;
+    }
+    
+    .sistema.pull h2 {
+        color: #4ecdc4;
+    }
+    
+    canvas {
+        border: 2px solid #eee;
+        border-radius: 10px;
+        display: block;
+        margin: 0 auto;
+        background: #fafafa;
+    }
+    
+    .metricas {
+        display: flex;
+        justify-content: space-around;
+        margin-top: 15px;
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .metrica {
+        text-align: center;
+    }
+    
+    .metrica-label {
+        font-size: 0.9em;
+        color: #666;
+        margin-bottom: 5px;
+    }
+    
+    .metrica-valor {
+        font-size: 1.3em;
+        font-weight: bold;
+    }
+    
+    .push .metrica-valor {
+        color: #ff6b6b;
+    }
+    
+    .pull .metrica-valor {
+        color: #4ecdc4;
+    }
+    
+    .legenda {
+        margin-top: 15px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        font-size: 0.95em;
+    }
+    
+    .legenda-item {
+        margin: 5px 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .problemas {
+        margin-top: 10px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    
+    .problema-badge {
+        background: #ff6b6b;
+        color: white;
+        padding: 5px 12px;
+        border-radius: 15px;
+        font-size: 0.85em;
+        font-weight: bold;
+        animation: pulse 2s infinite;
+    }
+    
+    .beneficio-badge {
+        background: #4ecdc4;
+        color: white;
+        padding: 5px 12px;
+        border-radius: 15px;
+        font-size: 0.85em;
+        font-weight: bold;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+    
+    .comparacao {
+        margin-top: 30px;
+        background: white;
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+    }
+    
+    .comparacao h2 {
+        text-align: center;
+        color: #0066cc;
+        margin-bottom: 20px;
+    }
+    
+    .comparacao-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 15px;
+    }
+    
+    .comparacao-item {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 10px;
+        text-align: center;
+        position: relative;
+    }
+    
+    .comparacao-item.vencedor::after {
+        content: '🏆';
+        position: absolute;
+        top: -10px;
+        right: -10px;
+        font-size: 1.5em;
+    }
+    
+    .metrica-titulo {
+        font-weight: bold;
+        margin-bottom: 10px;
+        color: #333;
+    }
+    
+    .metrica-comparacao {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+    }
+    
+    .valor-push {
+        color: #ff6b6b;
+        font-weight: bold;
+    }
+    
+    .valor-pull {
+        color: #4ecdc4;
+        font-weight: bold;
+    }
+    
+    /* Modal */
+    .modal {
+        display: flex;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.7);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .modal-content {
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        max-width: 600px;
+        width: 90%;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+    
+    .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    
+    .modal-header h2 {
+        margin: 0;
+        color: #0066cc;
+    }
+    
+    .close-btn {
+        background: none;
+        border: none;
+        font-size: 2em;
+        cursor: pointer;
+        color: #666;
+    }
+    
+    .config-section {
+        margin-bottom: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .config-section h3 {
+        margin: 0 0 15px 0;
+        color: #333;
+    }
+    
+    .config-row {
+        display: grid;
+        grid-template-columns: 200px 1fr 80px;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+    
+    .config-label {
+        font-weight: bold;
+        color: #666;
+    }
+    
+    input[type="range"] {
+        width: 100%;
+    }
+    
+    input[type="range"]::-webkit-slider-thumb {
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #0066cc;
+        cursor: pointer;
+    }
+    
+    input[type="range"]::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #0066cc;
+        cursor: pointer;
+    }
+        
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 2px solid #dee2e6;
+            background: white;
+            font-weight: 600;
+            color: #333;
+            outline: none;
+        }
+        
+        select:focus {
+            border-color: #0066cc;
+            box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.15);
+        }
+
+    
+    .config-value {
+        font-weight: bold;
+        color: #0066cc;
+        text-align: right;
+    }
+    
+    .start-btn {
+        width: 100%;
+        padding: 15px;
+        font-size: 1.2em;
+        background: linear-gradient(45deg, #4ecdc4, #6ee7db);
+        border: none;
+        border-radius: 10px;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        margin-top: 20px;
+        transition: all 0.3s ease;
+    }
+    
+    .start-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(78,205,196,0.4);
+    }
+    
+    .reset-btn {
+        background: #ddd;
+        color: #333;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        margin-top: 10px;
+        width: 100%;
+    }
+    
+    /* Scoreboard */
+    .scoreboard {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.9);
+        z-index: 2000;
+        align-items: center;
+        justify-content: center;
+        color: white;
+    }
+    
+    .scoreboard-content {
+        background: white;
+        color: #333;
+        padding: 40px;
+        border-radius: 20px;
+        max-width: 800px;
+        width: 90%;
+        text-align: center;
+    }
+    
+    .scoreboard-title {
+        font-size: 2em;
+        margin-bottom: 20px;
+        color: #0066cc;
+    }
+    
+    .score-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px;
+        margin: 30px 0;
+    }
+    
+    .score-column {
+        padding: 20px;
+        border-radius: 15px;
+    }
+    
+    .score-column.push {
+        background: rgba(255,107,107,0.1);
+        border: 2px solid #ff6b6b;
+    }
+    
+    .score-column.pull {
+        background: rgba(78,205,196,0.1);
+        border: 2px solid #4ecdc4;
+    }
+    
+    .score-column h3 {
+        margin-top: 0;
+        font-size: 1.5em;
+    }
+    
+    .push h3 { color: #ff6b6b; }
+    .pull h3 { color: #4ecdc4; }
+    
+    .score-item {
+        display: flex;
+        justify-content: space-between;
+        margin: 10px 0;
+        padding: 5px 0;
+        border-bottom: 1px solid #eee;
+    }
+    
+    .score-label {
+        font-weight: bold;
+    }
+    
+    .score-value {
+        font-weight: bold;
+        font-size: 1.1em;
+    }
+    
+    .economia-total {
+        font-size: 2em;
+        font-weight: bold;
+        color: #4ecdc4;
+        margin: 20px 0;
+    }
+    
+    /* Insights */
+    .insights-container {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1500;
+        max-width: 350px;
+    }
+    
+    .insight {
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        margin-bottom: 10px;
+        animation: slideInRight 0.5s ease;
+        display: flex;
+        gap: 10px;
+    }
+    
+    @keyframes slideInRight {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    
+    .insight-icon {
+        font-size: 1.5em;
+    }
+    
+    .insight-content {
+        flex: 1;
+    }
+    
+    .insight-title {
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+    
+    .insight-text {
+        font-size: 0.9em;
+        color: #666;
+    }
+    
+    .insight-warning { border-left: 4px solid #ffa726; }
+    .insight-danger { border-left: 4px solid #ff6b6b; }
+    .insight-success { border-left: 4px solid #4ecdc4; }
+</style>
+</head>
+
+<body>
+<div class="container">
+    <h1>🏭 Simulador Push vs Pull</h1>
+    <div class="subtitle">Entenda na prática a diferença entre Sistema Empurrado e Sistema Puxado</div>
+    
+    <div class="controls">
+        <button class="btn" onclick="abrirConfig()">⚙️ Configurar</button>
+        <button class="btn btn-pausa" id="btnPausa" onclick="togglePausa()">
+            <span id="pausaIcon">⏸️</span> <span id="pausaTexto">Pausar</span>
+        </button>
+        <div class="velocidade-controls">
+            <span style="font-weight: bold; color: #666;">Velocidade:</span>
+            <button class="btn btn-velocidade ativo" onclick="mudarVelocidade(1)">1x</button>
+            <button class="btn btn-velocidade" onclick="mudarVelocidade(2)">2x</button>
+            <button class="btn btn-velocidade" onclick="mudarVelocidade(5)">5x</button>
+        </div>
+        <div class="timer" id="timer">00:00</div>
+    </div>
+    
+    <div class="simulador-container">
+        <div class="sistema push">
+            <h2>🔴 Sistema Empurrado (Push)</h2>
+            <canvas id="canvasPush" width="600" height="300"></canvas>
+            <div class="metricas">
+                <div class="metrica">
+                    <div class="metrica-label">ESTOQUE</div>
+                    <div class="metrica-valor" id="wipPush">0</div>
+                </div>
+                <div class="metrica">
+                    <div class="metrica-label">PROD</div>
+                    <div class="metrica-valor" id="prodPush">0</div>
+                </div>
+                <div class="metrica">
+                    <div class="metrica-label">QUEBRAS</div>
+                    <div class="metrica-valor" id="quebrasPush">0</div>
+                </div>
+            </div>
+            <div class="problemas" id="problemasPush"></div>
+        </div>
+        
+        <div class="sistema pull">
+            <h2>🟢 Sistema Puxado (Pull)</h2>
+            <canvas id="canvasPull" width="600" height="300"></canvas>
+            <div class="metricas">
+                <div class="metrica">
+                    <div class="metrica-label">ESTOQUE</div>
+                    <div class="metrica-valor" id="wipPull">0</div>
+                </div>
+                <div class="metrica">
+                    <div class="metrica-label">PROD</div>
+                    <div class="metrica-valor" id="prodPull">0</div>
+                </div>
+                <div class="metrica">
+                    <div class="metrica-label">QUEBRAS</div>
+                    <div class="metrica-valor" id="quebrasPull">0</div>
+                </div>
+            </div>
+            <div class="problemas" id="problemasPull"></div>
+        </div>
+    </div>
+    
+    <div class="legenda">
+        <div class="legenda-item"><span style="color: #ff6b6b;">🔴 Push:</span> Produz continuamente sem considerar a demanda real</div>
+        <div class="legenda-item"><span style="color: #4ecdc4;">🟢 Pull:</span> Produz apenas quando necessário, controlando o estoque</div>
+        <div class="legenda-item">⚠️ Estoque alto no Push causa caos, stress e quebras</div>
+        <div class="legenda-item">✅ Pull mantém fluxo limpo e organizado</div>
+    </div>
+    
+    <div class="comparacao">
+        <h2>📊 Comparação em Tempo Real</h2>
+        <div class="comparacao-grid">
+            <div class="comparacao-item" id="itemWip">
+                <div class="metrica-titulo">📦 WIP Total</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compWipPush">0</span>
+                    <span class="valor-pull" id="compWipPull">0</span>
+                </div>
+                <div id="vencedorWip"></div>
+            </div>
+            <div class="comparacao-item" id="itemQuebras">
+                <div class="metrica-titulo">💥 Quebras</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compQuebrasPush">0</span>
+                    <span class="valor-pull" id="compQuebrasPull">0</span>
+                </div>
+                <div id="vencedorQuebras"></div>
+            </div>
+            <div class="comparacao-item" id="itemProd">
+                <div class="metrica-titulo">📈 Produção</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compProdPush">0</span>
+                    <span class="valor-pull" id="compProdPull">0</span>
+                </div>
+                <div id="vencedorProd"></div>
+            </div>
+            <div class="comparacao-item" id="itemEstresse">
+                <div class="metrica-titulo">😰 Estresse</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compEstressePush">0%</span>
+                    <span class="valor-pull" id="compEstressePull">0%</span>
+                </div>
+                <div id="vencedorEstresse"></div>
+            </div>
+            <div class="comparacao-item" id="itemCusto">
+                <div class="metrica-titulo">💰 Custo Estoque/min</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compCustoPush">R$ 0</span>
+                    <span class="valor-pull" id="compCustoPull">R$ 0</span>
+                </div>
+                <div id="vencedorCusto"></div>
+            </div>
+            <div class="comparacao-item" id="itemQualidade">
+                <div class="metrica-titulo">⏳ Lead Time</div>
+                <div class="metrica-comparacao">
+                    <span class="valor-push" id="compQualidadePush">0%</span>
+                    <span class="valor-pull" id="compQualidadePull">0%</span>
+                </div>
+                <div id="vencedorQualidade"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de Configuração -->
+<div class="modal" id="configModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2>⚙️ Configurar Simulação</h2>
+            <button class="close-btn" onclick="fecharConfig()">&times;</button>
+        </div>
+            
+            <div class="config-section">
+                <h3>🧩 Nível do Simulador</h3>
+                <div class="config-row">
+                    <div class="config-label">Modo:</div>
+                    <select id="modoSimulador" onchange="onModoChange()">
+                        <option value="simple" selected>Simples</option>
+                        <option value="advanced">Avançado</option>
+                    </select>
+                    <div class="config-value" id="modoSimuladorValor">Simples</div>
+                </div>
+                <div class="config-row">
+                    <div class="config-label">Puxado (Regra):</div>
+                    <select id="pullPolicy" onchange="atualizarSelectLabel('pullPolicy','pullPolicyValor')">
+                        <option value="A">A - Make-to-order</option>
+                        <option value="B" selected>B - Supermercado/Kanban</option>
+                    </select>
+                    <div class="config-value" id="pullPolicyValor">B</div>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h3>🛒 Cliente e Demanda</h3>
+                <div class="config-row">
+                    <div class="config-label">Takt (pedido a cada):</div>
+                    <input type="range" id="taktTime" min="1" max="12" value="5" step="1" oninput="atualizarValor('taktTime')">
+                    <div class="config-value" id="taktTimeValor">5s</div>
+                </div>
+                <div class="config-row">
+                    <div class="config-label">Pedidos iniciais:</div>
+                    <input type="range" id="demandaInicial" min="0" max="25" value="0" step="1" oninput="atualizarValor('demandaInicial')">
+                    <div class="config-value" id="demandaInicialValor">0</div>
+                </div>
+                <div class="config-row">
+                    <div class="config-label">Supermercado (cap.):</div>
+                    <input type="range" id="capSupermercado" min="0" max="20" value="8" step="1" oninput="atualizarValor('capSupermercado')">
+                    <div class="config-value" id="capSupermercadoValor">8</div>
+                </div>
+            </div>
+            
+            <div class="config-section" id="advancedSection" style="display:none;">
+                <h3>🧪 Avançado - Variabilidade e Microparadas</h3>
+                <div class="config-row">
+                    <div class="config-label">Variabilidade (±):</div>
+                    <input type="range" id="variabilidadePct" min="0" max="40" value="12" step="1" oninput="atualizarValor('variabilidadePct')">
+                    <div class="config-value" id="variabilidadePctValor">12%</div>
+                </div>
+                <div class="config-row">
+                    <div class="config-label">Microparada (chance):</div>
+                    <input type="range" id="microStopPct" min="0" max="25" value="4" step="1" oninput="atualizarValor('microStopPct')">
+                    <div class="config-value" id="microStopPctValor">4%</div>
+                </div>
+                <div class="config-row">
+                    <div class="config-label">Microparada (duração):</div>
+                    <input type="range" id="microStopDur" min="0.2" max="4" value="1.0" step="0.1" oninput="atualizarValor('microStopDur')">
+                    <div class="config-value" id="microStopDurValor">1.0s</div>
+                </div>
+            </div>
+            
+            <div class="config-section">
+                <h3>👥 Número de Operadores</h3>
+                <div class="config-row">
+                    <div class="config-label">Quantidade:</div>
+                    <input type="range" id="numOperadores" min="2" max="5" value="4" oninput="atualizarValor('numOperadores')">
+                    <div class="config-value" id="numOperadoresValor">4</div>
+                </div>
+            </div>
+        
+        <div class="config-section">
+            <h3>⏱️ Tempo de Processo (segundos)</h3>
+            <div id="temposProcesso"></div>
+        </div>
+        
+        <div class="config-section">
+            <h3>🎯 Sistema Puxado</h3>
+            <div class="config-row">
+                <div class="config-label">Limite WIP:</div>
+                <input type="range" id="limiteWIP" min="1" max="5" value="2" oninput="atualizarValor('limiteWIP')">
+                <div class="config-value" id="limiteWIPValor">2</div>
+            </div>
+        </div>
+        
+        <div class="config-section">
+            <h3>⏰ Duração da Simulação</h3>
+            <div class="config-row">
+                <div class="config-label">Minutos:</div>
+                <input type="range" id="duracaoSim" min="1" max="5" value="2" oninput="atualizarValor('duracaoSim')">
+                <div class="config-value" id="duracaoSimValor">2</div>
+            </div>
+        </div>
+        
+        <button class="start-btn" onclick="iniciarSimulacao()">🚀 Iniciar Simulação</button>
+        <button class="reset-btn" onclick="resetarPadrao()">🔄 Resetar Padrão</button>
+    </div>
+</div>
+
+<!-- Scoreboard Final -->
+<div class="scoreboard" id="scoreboard">
+    <div class="scoreboard-content">
+        <div class="scoreboard-title">🏆 Resultado Final</div>
+        <div style="font-size: 1.2em; margin-bottom: 20px;">
+            Simulação de <span id="tempoFinal"></span> minutos concluída!
+        </div>
+        
+        <div class="economia-total" id="economiaTotal">R$ 0</div>
+        <div style="color: #666;">Economia total com Sistema Puxado</div>
+        
+        <div class="score-grid">
+            <div class="score-column push">
+                <h3>🔴 Sistema Empurrado</h3>
+                <div class="score-item">
+                    <span class="score-label">📦 WIP Médio:</span>
+                    <span class="score-value" id="scorePushWip">0</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">📈 Produção Total:</span>
+                    <span class="score-value" id="scorePushProd">0</span>
+                    </div>
+                    <div class="score-item">
+                        <span class="score-label">🛒 Vendas (cliente):</span>
+                        <span class="score-value" id="scorePushVendas">0</span>
+                    </div>
+                <div class="score-item">
+                    <span class="score-label">💥 Quebras:</span>
+                    <span class="score-value" id="scorePushQuebras">0</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">😰 Estresse:</span>
+                    <span class="score-value" id="scorePushEstresse">0%</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">⏳ Lead Time Médio:</span>
+                    <span class="score-value" id="scorePushQualidade">0%</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">💰 Custo:</span>
+                    <span class="score-value" id="scorePushCusto">R$ 0</span>
+                </div>
+            </div>
+            
+            <div class="score-column pull">
+                <h3>🟢 Sistema Puxado</h3>
+                <div class="score-item">
+                    <span class="score-label">📦 WIP Médio:</span>
+                    <span class="score-value" id="scorePullWip">0</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">📈 Produção Total:</span>
+                    <span class="score-value" id="scorePullProd">0</span>
+                    </div>
+                    <div class="score-item">
+                        <span class="score-label">🛒 Vendas (cliente):</span>
+                        <span class="score-value" id="scorePullVendas">0</span>
+                    </div>
+                <div class="score-item">
+                    <span class="score-label">💥 Quebras:</span>
+                    <span class="score-value" id="scorePullQuebras">0</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">😌 Estresse:</span>
+                    <span class="score-value" id="scorePullEstresse">0%</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">⏳ Lead Time Médio:</span>
+                    <span class="score-value" id="scorePullQualidade">0%</span>
+                </div>
+                <div class="score-item">
+                    <span class="score-label">💰 Custo:</span>
+                    <span class="score-value" id="scorePullCusto">R$ 0</span>
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 30px;">
+            <div style="font-size: 1.3em; font-weight: bold; margin-bottom: 15px;" id="rankingBadge">
+                🥇 EXCELENTE!
+            </div>
+            <button class="btn" onclick="novaSimulacao()" style="margin-right: 10px;">🔄 Nova Simulação</button>
+            <button class="btn" onclick="fecharScoreboard()" style="background: #666;">✖️ Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Container de Insights -->
+<div class="insights-container" id="insightsContainer"></div>
+
+<script>
+// =====================
+// Configurações globais
+// =====================
+let config = {
+    numOperadores: 4,
+    temposFrames: [60, 120, 60, 90], // mantido por compatibilidade UI (1s ~ 60 frames)
+    temposSec: [1, 2, 1, 1.5],
+    limiteWIP: 2,
+    duracao: 120, // segundos (tempo real)
+    // Cliente & Demanda
+    taktSec: 5,
+    demandaInicial: 0,
+    capSupermercado: 8,
+    // Modos
+    modo: 'simple',        // simple | advanced
+    pullPolicy: 'B',       // A | B
+    // Avançado
+    variabilidadePct: 0,   // ±%
+    microStopPct: 0,       // % por segundo (aprox)
+    microStopDurSec: 0
+};
+
+let velocidadeSimulacao = 1;
+let simulacaoPausada = false;
+let simulacaoIniciada = false;
+let tempoInicio = 0;
+let tempoPausado = 0;
+let ultimoPausa = 0;
+
+let dadosHistorico = {
+    push: { wip: [], estresse: [], quebras: 0, producao: 0, vendas: 0, custo: [], lead: [] },
+    pull: { wip: [], estresse: [], quebras: 0, producao: 0, vendas: 0, custo: [], lead: [] }
+};
+
+function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+function media(arr) { return arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0; }
+function formatSegundos(s) {
+    if(!s || s <= 0) return '--';
+    if(s < 10) return s.toFixed(1) + 's';
+    return Math.round(s) + 's';
+}
+
+// =====================
+// Controles (pausa/velocidade)
+// =====================
+function togglePausa() {
+    if(!simulacaoIniciada) return;
+
+    simulacaoPausada = !simulacaoPausada;
+
+    const btnPausa = document.getElementById('btnPausa');
+    const pausaIcon = document.getElementById('pausaIcon');
+    const pausaTexto = document.getElementById('pausaTexto');
+
+    if(simulacaoPausada) {
+        btnPausa.classList.add('pausado');
+        pausaIcon.textContent = '▶️';
+        pausaTexto.textContent = 'Continuar';
+        ultimoPausa = Date.now();
+    } else {
+        btnPausa.classList.remove('pausado');
+        pausaIcon.textContent = '⏸️';
+        pausaTexto.textContent = 'Pausar';
+        tempoPausado += Date.now() - ultimoPausa;
+    }
+}
+
+function mudarVelocidade(novaVelocidade) {
+    velocidadeSimulacao = novaVelocidade;
+
+    document.querySelectorAll('.btn-velocidade').forEach(btn => btn.classList.remove('ativo'));
+    const alvo = (typeof event !== 'undefined' && event && event.target) ? event.target : null;
+    if(alvo) alvo.classList.add('ativo');
+}
+
+// =====================
+// Modal de Configuração
+// =====================
+function atualizarSelectLabel(selectId, displayId) {
+    const sel = document.getElementById(selectId);
+    const val = sel.value;
+    let txt = val;
+
+    if(selectId === 'pullPolicy') {
+        txt = (val === 'A') ? 'A' : 'B';
+    }
+    document.getElementById(displayId).textContent = txt;
+}
+
+function onModoChange() {
+    const modo = document.getElementById('modoSimulador').value;
+    const adv = document.getElementById('advancedSection');
+
+    if(modo === 'advanced') {
+        adv.style.display = 'block';
+        document.getElementById('modoSimuladorValor').textContent = 'Avançado';
+    } else {
+        adv.style.display = 'none';
+        document.getElementById('modoSimuladorValor').textContent = 'Simples';
+    }
+}
+
+function atualizarValor(id) {
+    const input = document.getElementById(id);
+    const display = document.getElementById(id + 'Valor');
+    if(!input || !display) return;
+
+    const v = input.value;
+
+    if(id.startsWith('tempo')) {
+        display.textContent = (parseFloat(v) / 60).toFixed(1) + 's';
+        return;
+    }
+
+    if(id === 'duracaoSim') {
+        display.textContent = v;
+        return;
+    }
+
+    if(id === 'taktTime') {
+        display.textContent = v + 's';
+        return;
+    }
+
+    if(id === 'variabilidadePct' || id === 'microStopPct') {
+        display.textContent = v + '%';
+        return;
+    }
+
+    if(id === 'microStopDur') {
+        display.textContent = parseFloat(v).toFixed(1) + 's';
+        return;
+    }
+
+    display.textContent = v;
+
+    if(id === 'numOperadores') {
+        gerarCamposTempos(parseInt(v, 10));
+    }
+}
+
+function gerarCamposTempos(num) {
+    const container = document.getElementById('temposProcesso');
+    container.innerHTML = '';
+
+    const temposPadrao = [60, 120, 60, 90, 80, 70];
+
+    for(let i = 0; i < num; i++) {
+        const tempo = temposPadrao[i] || 60;
+        const div = document.createElement('div');
+        div.className = 'config-row';
+        div.innerHTML = `
+            <div class="config-label">Operador ${i+1}:</div>
+            <input type="range" id="tempo${i}" min="30" max="180" value="${tempo}" step="10" oninput="atualizarValor('tempo${i}')">
+            <div class="config-value" id="tempo${i}Valor">${(tempo/60).toFixed(1)}s</div>
+        `;
+        container.appendChild(div);
+    }
+}
+
+function abrirConfig() { document.getElementById('configModal').style.display = 'flex'; }
+function fecharConfig() { document.getElementById('configModal').style.display = 'none'; }
+
+function resetarPadrao() {
+    document.getElementById('modoSimulador').value = 'simple';
+    document.getElementById('pullPolicy').value = 'B';
+    document.getElementById('taktTime').value = 5;
+    document.getElementById('demandaInicial').value = 0;
+    document.getElementById('capSupermercado').value = 8;
+
+    document.getElementById('numOperadores').value = 4;
+    document.getElementById('limiteWIP').value = 2;
+    document.getElementById('duracaoSim').value = 2;
+
+    // Avançado (ficará escondido no modo simples)
+    document.getElementById('variabilidadePct').value = 12;
+    document.getElementById('microStopPct').value = 4;
+    document.getElementById('microStopDur').value = 1.0;
+
+    onModoChange();
+    atualizarSelectLabel('pullPolicy','pullPolicyValor');
+
+    ['taktTime','demandaInicial','capSupermercado','numOperadores','limiteWIP','duracaoSim','variabilidadePct','microStopPct','microStopDur']
+        .forEach(atualizarValor);
+
+    gerarCamposTempos(4);
+}
+
+function iniciarSimulacao() {
+    // Capturar configurações
+    config.modo = document.getElementById('modoSimulador').value;
+    config.pullPolicy = document.getElementById('pullPolicy').value;
+
+    config.taktSec = parseInt(document.getElementById('taktTime').value, 10);
+    config.demandaInicial = parseInt(document.getElementById('demandaInicial').value, 10);
+    config.capSupermercado = parseInt(document.getElementById('capSupermercado').value, 10);
+
+    config.numOperadores = parseInt(document.getElementById('numOperadores').value, 10);
+    config.limiteWIP = parseInt(document.getElementById('limiteWIP').value, 10);
+    config.duracao = parseInt(document.getElementById('duracaoSim').value, 10) * 60;
+
+    config.temposFrames = [];
+    for(let i = 0; i < config.numOperadores; i++) {
+        config.temposFrames.push(parseInt(document.getElementById('tempo' + i).value, 10));
+    }
+    config.temposSec = config.temposFrames.map(v => v / 60);
+
+    // Avançado
+    if(config.modo === 'advanced') {
+        config.variabilidadePct = parseInt(document.getElementById('variabilidadePct').value, 10);
+        config.microStopPct = parseInt(document.getElementById('microStopPct').value, 10);
+        config.microStopDurSec = parseFloat(document.getElementById('microStopDur').value);
+    } else {
+        config.variabilidadePct = 0;
+        config.microStopPct = 0;
+        config.microStopDurSec = 0;
+    }
+
+    // Evitar regra B com supermercado zerado
+    if(config.pullPolicy === 'B' && config.capSupermercado <= 0) config.capSupermercado = 1;
+
+    fecharConfig();
+    simulacaoIniciada = true;
+    tempoInicio = Date.now();
+
+    // Reset históricos
+    dadosHistorico = {
+        push: { wip: [], estresse: [], quebras: 0, producao: 0, vendas: 0, custo: [], lead: [] },
+        pull: { wip: [], estresse: [], quebras: 0, producao: 0, vendas: 0, custo: [], lead: [] }
+    };
+
+    // Iniciar simulações
+    simular('canvasPush', 'PUSH', 'wipPush', 'prodPush', 'quebrasPush', 'problemasPush');
+    simular('canvasPull', 'PULL', 'wipPull', 'prodPull', 'quebrasPull', 'problemasPull');
+
+    // Iniciar timer
+    setInterval(atualizarTimer, 1000);
+
+    // Insight inicial
+    mostrarInsight('success', '🚀 Simulação Iniciada!', `Modo: ${config.modo === 'advanced' ? 'Avançado' : 'Simples'} • Puxado: Regra ${config.pullPolicy}`);
+}
+
+// =====================
+// Insights
+// =====================
+function mostrarInsight(tipo, titulo, texto) {
+    const container = document.getElementById('insightsContainer');
+
+    const insight = document.createElement('div');
+    insight.className = `insight insight-${tipo}`;
+
+    const icones = { warning: '⚠️', danger: '💥', success: '✅' };
+
+    insight.innerHTML = `
+        <div class="insight-icon">${icones[tipo] || 'ℹ️'}</div>
+        <div class="insight-content">
+            <div class="insight-title">${titulo}</div>
+            <div class="insight-text">${texto}</div>
+        </div>
+    `;
+
+    container.appendChild(insight);
+
+    setTimeout(() => {
+        insight.style.animation = 'slideInRight 0.5s reverse';
+        setTimeout(() => insight.remove(), 500);
+    }, 5000);
+
+    while(container.children.length > 3) container.firstChild.remove();
+}
+
+// =====================
+// Timer (tempo real)
+// =====================
+function atualizarTimer() {
+    if(!simulacaoIniciada) return;
+
+    let elapsed;
+    if(simulacaoPausada) elapsed = Math.floor((ultimoPausa - tempoInicio - tempoPausado) / 1000);
+    else elapsed = Math.floor((Date.now() - tempoInicio - tempoPausado) / 1000);
+
+    const mins = Math.floor(elapsed / 60);
+    const secs = elapsed % 60;
+
+    document.getElementById('timer').textContent = `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+
+    if(!simulacaoPausada && elapsed >= config.duracao) {
+        mostrarScoreboard();
+    }
+}
+
+// =====================
+// Scoreboard
+// =====================
+function mostrarScoreboard() {
+    const scoreboard = document.getElementById('scoreboard');
+    scoreboard.style.display = 'flex';
+
+    const pushWipMedio = Math.round(media(dadosHistorico.push.wip));
+    const pullWipMedio = Math.round(media(dadosHistorico.pull.wip));
+
+    const pushEstresseMedio = Math.round(media(dadosHistorico.push.estresse));
+    const pullEstresseMedio = Math.round(media(dadosHistorico.pull.estresse));
+
+    const pushLeadMedio = media(dadosHistorico.push.lead);
+    const pullLeadMedio = media(dadosHistorico.pull.lead);
+
+    const pushCustoTotal = pushWipMedio * 50 * (config.duracao / 60);
+    const pullCustoTotal = pullWipMedio * 50 * (config.duracao / 60);
+    const economia = pushCustoTotal - pullCustoTotal;
+
+    document.getElementById('tempoFinal').textContent =
+        `${Math.floor(config.duracao/60)}:${String(config.duracao % 60).padStart(2,'0')}`;
+
+    document.getElementById('economiaTotal').textContent = `R$ ${economia.toFixed(0)}`;
+
+    document.getElementById('scorePushWip').textContent = pushWipMedio;
+    document.getElementById('scorePushProd').textContent = dadosHistorico.push.producao;
+    document.getElementById('scorePushVendas').textContent = dadosHistorico.push.vendas;
+    document.getElementById('scorePushQuebras').textContent = dadosHistorico.push.quebras;
+    document.getElementById('scorePushEstresse').textContent = pushEstresseMedio + '%';
+    document.getElementById('scorePushQualidade').textContent = formatSegundos(pushLeadMedio);
+    document.getElementById('scorePushCusto').textContent = 'R$ ' + pushCustoTotal.toFixed(0);
+
+    document.getElementById('scorePullWip').textContent = pullWipMedio;
+    document.getElementById('scorePullProd').textContent = dadosHistorico.pull.producao;
+    document.getElementById('scorePullVendas').textContent = dadosHistorico.pull.vendas;
+    document.getElementById('scorePullQuebras').textContent = dadosHistorico.pull.quebras;
+    document.getElementById('scorePullEstresse').textContent = pullEstresseMedio + '%';
+    document.getElementById('scorePullQualidade').textContent = formatSegundos(pullLeadMedio);
+    document.getElementById('scorePullCusto').textContent = 'R$ ' + pullCustoTotal.toFixed(0);
+
+    let ranking = '';
+    if(economia > 500) ranking = '🥇 EXCELENTE! Economia impressionante!';
+    else if(economia > 300) ranking = '🥈 ÓTIMO! Boa redução de custos!';
+    else if(economia > 100) ranking = '🥉 BOM! Sistema Puxado foi melhor!';
+    else ranking = '✅ Sistema Puxado manteve eficiência!';
+
+    document.getElementById('rankingBadge').textContent = ranking;
+}
+
+function fecharScoreboard() { document.getElementById('scoreboard').style.display = 'none'; }
+function novaSimulacao() { location.reload(); }
+
+// =====================
+// Componentes visuais
+// =====================
+class Particula {
+    constructor(x, y, tipo) {
+        this.x = x;
+        this.y = y;
+        this.tipo = tipo;
+        this.vida = 60;
+        this.velocidadeY = -1 - Math.random() * 2;
+        this.velocidadeX = (Math.random() - 0.5) * 2;
+        this.tamanho = 3 + Math.random() * 3;
+        this.opacidade = 1;
+    }
+
+    atualizar() {
+        this.y += this.velocidadeY;
+        this.x += this.velocidadeX;
+        this.vida--;
+        this.opacidade = this.vida / 60;
+    }
+
+    desenhar(ctx) {
+        ctx.save();
+        ctx.globalAlpha = this.opacidade;
+
+        if(this.tipo === 'poeira') {
+            ctx.fillStyle = '#999';
+            ctx.fillRect(this.x, this.y, this.tamanho, this.tamanho);
+        } else if(this.tipo === 'quebra') {
+            ctx.fillStyle = '#ff0000';
+            ctx.font = 'bold 16px Arial';
+            ctx.fillText('💥', this.x, this.y);
+        } else if(this.tipo === 'suor') {
+            ctx.fillStyle = '#4dd0e1';
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.tamanho, 0, Math.PI * 2);
+            ctx.fill();
+        } else if(this.tipo === 'micro') {
+            ctx.font = '14px Arial';
+            ctx.fillText('⏸️', this.x, this.y);
+        }
+
+        ctx.restore();
+    }
+}
+
+class Operador {
+    constructor(x, y, id, tempoProcessoSec) {
+        this.x = x;
+        this.y = y;
+        this.homeX = x;
+        this.id = id;
+        this.tempoProcesso = tempoProcessoSec; // base (seg)
+        this.estado = 'esperando';
+        this.progresso = 0;
+        this.temPeca = false;
+        this.peca = null;
+        this.animacaoBraco = 0;
+        this.direcao = 1;
+        this.estresse = 0;
+
+        // extras
+        this.cycleTarget = tempoProcessoSec;
+        this.microStopRemaining = 0;
+    }
+
+    desenhar(ctx, isPush) {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        if(this.direcao === -1) ctx.scale(-1, 1);
+
+        let corPele = '#ffdbac';
+        if(isPush && this.estresse > 70) corPele = '#ffb3b3';
+
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.arc(0, -35, 12, 0, Math.PI * 2);
+        ctx.fillStyle = corPele;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#000';
+        if(isPush && this.estresse > 60) {
+            ctx.font = 'bold 10px Arial';
+            ctx.fillText('X', -5, -33);
+            ctx.fillText('X', 2, -33);
+        } else {
+            ctx.beginPath();
+            ctx.arc(-4, -37, 2, 0, Math.PI * 2);
+            ctx.arc(4, -37, 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(0, -23);
+        ctx.lineTo(0, 0);
+        ctx.stroke();
+
+        let bracoAngulo = (this.estado === 'trabalhando') ? Math.sin(this.animacaoBraco) * 0.4 : 0;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(-15 + Math.sin(bracoAngulo) * 5, -8 + Math.cos(bracoAngulo) * 5);
+        ctx.moveTo(0, -18);
+        ctx.lineTo(15 - Math.sin(bracoAngulo) * 5, -8 - Math.cos(bracoAngulo) * 5);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(-8, 15);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(8, 15);
+        ctx.stroke();
+
+        if(isPush && this.estresse > 70 && Math.random() > 0.7) {
+            ctx.font = '20px Arial';
+            ctx.fillText('😰', 10, -50);
+        }
+
+        if(this.temPeca) {
+            ctx.fillStyle = '#4169e1';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.fillRect(15, -25, 18, 15);
+            ctx.strokeRect(15, -25, 18, 15);
+        }
+
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = '#0066cc';
+        ctx.font = 'bold 14px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('OP' + (this.id + 1), this.x, this.y - 65);
+        ctx.restore();
+    }
+}
+
+class EstoquePilha {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.quantidade = 0;
+    }
+
+    desenhar(ctx, isPush) {
+        ctx.fillStyle = '#4169e1';
+        ctx.fillRect(this.x - 25, this.y, 50, 8);
+        ctx.fillRect(this.x - 23, this.y + 8, 6, 15);
+        ctx.fillRect(this.x + 17, this.y + 8, 6, 15);
+
+        for(let i = 0; i < this.quantidade; i++) {
+            let offset = 0;
+            let corPeca = '#4169e1';
+
+            if(isPush && this.quantidade > 5 && i > 3) {
+                offset = (Math.random() - 0.5) * 8;
+                if(Math.random() > 0.7) corPeca = '#ff6b6b';
+            }
+
+            ctx.fillStyle = corPeca;
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(this.x - 20 + offset, this.y - 10 - (i * 8), 40, 8);
+            ctx.strokeRect(this.x - 20 + offset, this.y - 10 - (i * 8), 40, 8);
+        }
+
+        if(isPush && this.quantidade > 7) {
+            ctx.fillStyle = '#ff0000';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚠️', this.x, this.y - 15 - (this.quantidade * 8) - 20);
+        }
+
+        if(this.quantidade > 0) {
+            ctx.fillStyle = isPush && this.quantidade > 5 ? '#ff0000' : '#000';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(this.quantidade, this.x, this.y - 15 - (this.quantidade * 8));
+        }
+    }
+}
+
+class Mesa {
+    constructor(x, y, largura) {
+        this.x = x;
+        this.y = y;
+        this.largura = largura;
+    }
+
+    desenhar(ctx) {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(this.x - this.largura/2, this.y, this.largura, 12);
+        ctx.strokeStyle = '#555';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x - this.largura/2, this.y, this.largura, 12);
+    }
+}
+
+class EstoqueInicial {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    desenhar(ctx) {
+        for(let i = 0; i < 8; i++) {
+            ctx.fillStyle = '#4169e1';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(this.x, this.y - (i * 10), 45, 9);
+            ctx.strokeRect(this.x, this.y - (i * 10), 45, 9);
+        }
+    }
+}
+
+class EstoqueFinal {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.quantidade = 0;
+    }
+
+    desenhar(ctx, isPush) {
+        ctx.fillStyle = '#ff6347';
+        ctx.fillRect(this.x, this.y + 5, 80, 10);
+        ctx.fillRect(this.x, this.y + 15, 80, 5);
+
+        let cols = 4;
+        let rows = Math.ceil(this.quantidade / cols);
+        for(let i = 0; i < this.quantidade; i++) {
+            let row = Math.floor(i / cols);
+            let col = i % cols;
+
+            let corPeca = '#4169e1';
+            if(isPush && Math.random() > 0.85) corPeca = '#ff6b6b';
+
+            ctx.fillStyle = corPeca;
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(this.x + 5 + (col * 18), this.y - (row * 10), 16, 9);
+            ctx.strokeRect(this.x + 5 + (col * 18), this.y - (row * 10), 16, 9);
+        }
+
+        if(this.quantidade > 0) {
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 20px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText(this.quantidade, this.x + 40, this.y - (rows * 10) - 10);
+        }
+    }
+}
+
+// =====================
+// Métricas globais (comparação)
+// =====================
+let dadosPush = { wip: 0, producao: 0, vendas: 0, quebras: 0, estresse: 0, custo: 0, lead: 0 };
+let dadosPull = { wip: 0, producao: 0, vendas: 0, quebras: 0, estresse: 0, custo: 0, lead: 0 };
+
+let insightsJaMostrados = {
+    bloqueio: false,
+    quebraAlta: false,
+    wipAlto: false,
+    estresseAlto: false,
+    leadExplodiu: false
+};
+
+function atualizarComparacao() {
+    document.getElementById('compWipPush').textContent = dadosPush.wip;
+    document.getElementById('compWipPull').textContent = dadosPull.wip;
+    document.getElementById('vencedorWip').textContent = dadosPull.wip < dadosPush.wip ? '🏆' : '';
+
+    document.getElementById('compQuebrasPush').textContent = dadosPush.quebras;
+    document.getElementById('compQuebrasPull').textContent = dadosPull.quebras;
+    document.getElementById('vencedorQuebras').textContent = dadosPull.quebras < dadosPush.quebras ? '🏆' : '';
+
+    document.getElementById('compProdPush').textContent = dadosPush.producao;
+    document.getElementById('compProdPull').textContent = dadosPull.producao;
+    const difProd = Math.abs(dadosPush.producao - dadosPull.producao);
+    document.getElementById('vencedorProd').textContent = difProd <= 2 ? '⚖️' : (dadosPull.producao > dadosPush.producao ? '🏆' : '');
+
+    document.getElementById('compEstressePush').textContent = Math.round(dadosPush.estresse) + '%';
+    document.getElementById('compEstressePull').textContent = Math.round(dadosPull.estresse) + '%';
+    document.getElementById('vencedorEstresse').textContent = dadosPull.estresse < dadosPush.estresse ? '🏆' : '';
+
+    dadosPush.custo = dadosPush.wip * 50;
+    dadosPull.custo = dadosPull.wip * 50;
+    document.getElementById('compCustoPush').textContent = 'R$ ' + dadosPush.custo;
+    document.getElementById('compCustoPull').textContent = 'R$ ' + dadosPull.custo;
+    document.getElementById('vencedorCusto').textContent = dadosPull.custo < dadosPush.custo ? '🏆' : '';
+
+    document.getElementById('compQualidadePush').textContent = formatSegundos(dadosPush.lead);
+    document.getElementById('compQualidadePull').textContent = formatSegundos(dadosPull.lead);
+    document.getElementById('vencedorQualidade').textContent = (dadosPull.lead > 0 && (dadosPull.lead < dadosPush.lead || dadosPush.lead === 0)) ? '🏆' : '';
+
+    // Insights automáticos
+    if(!insightsJaMostrados.wipAlto && dadosPush.wip > 18) {
+        mostrarInsight('danger', 'WIP Crítico!', 'Sistema Empurrado acumulou muito estoque (WIP alto) mesmo com a demanda limitada pelo cliente.');
+        insightsJaMostrados.wipAlto = true;
+    }
+
+    if(!insightsJaMostrados.quebraAlta && dadosPush.quebras >= 3) {
+        mostrarInsight('danger', 'Quebras Detectadas!', 'Superprodução + acúmulo aumentaram risco de perda (simulado).');
+        insightsJaMostrados.quebraAlta = true;
+    }
+
+    if(!insightsJaMostrados.estresseAlto && dadosPush.estresse > 80) {
+        mostrarInsight('warning', 'Sobrecarga Operacional!', 'No empurrado, o sistema segue rodando mesmo sem precisar: mais estresse e mais desperdícios.');
+        insightsJaMostrados.estresseAlto = true;
+    }
+
+    if(!insightsJaMostrados.leadExplodiu && dadosPush.lead > 25) {
+        mostrarInsight('warning', 'Lead Time Explodiu!', 'Mesmo com produção alta, o cliente recebe tarde porque as peças ficam esperando em estoque.');
+        insightsJaMostrados.leadExplodiu = true;
+    }
+}
+
+// =====================
+// Simulação (Push vs Pull)
+// =====================
+function simular(canvasId, tipo, wipId, prodId, quebrasId, problemasId) {
+    if(!simulacaoIniciada) return;
+
+    const canvas = document.getElementById(canvasId);
+    const ctx = canvas.getContext('2d');
+
+    const isPush = (tipo === 'PUSH');
+    const dados = isPush ? dadosPush : dadosPull;
+    const historico = isPush ? dadosHistorico.push : dadosHistorico.pull;
+
+    const temposSec = config.temposSec;
+    const numOps = config.numOperadores;
+    const lastIndex = numOps - 1;
+
+    // Layout
+    const estoqueInicialPos = { x: 30, y: 200 };
+    const spacing = (580 - 100) / (numOps - 1);
+    const mesasPos = [];
+    const estoquesPos = [];
+
+    for(let i = 0; i < numOps; i++) {
+        mesasPos.push({ x: 100 + (i * spacing), y: 200 });
+        if(i < numOps - 1) estoquesPos.push({ x: 100 + ((i + 0.5) * spacing), y: 200 });
+    }
+    const estoqueFinalPos = { x: 590, y: 200 };
+
+    // Elementos visuais
+    const estoqueInicial = new EstoqueInicial(estoqueInicialPos.x, estoqueInicialPos.y);
+    const mesas = mesasPos.map(pos => new Mesa(pos.x, pos.y, 60));
+    const estoques = estoquesPos.map(pos => new EstoquePilha(pos.x, pos.y));
+    const estoqueFinal = new EstoqueFinal(estoqueFinalPos.x, estoqueFinalPos.y);
+    const operadores = mesasPos.map((pos, i) => new Operador(pos.x, pos.y - 50, i, temposSec[i] || 1));
+
+    // Estado do sistema (peça a peça)
+    const buffers = Array.from({length: numOps - 1}, () => []);
+    let final = []; // FGI / Supermercado (push: estoque final; pull B: supermercado)
+    let demandaTimer = 0;
+    let simTime = 0; // segundos simulados
+    let pedidosPendentes = config.demandaInicial;
+    let kanbanPendentes = ( !isPush && config.pullPolicy === 'B') ? config.demandaInicial : 0;
+
+    // Contadores
+    let produzidoTotal = 0;
+    let vendasTotal = 0;
+    let pecasQuebradas = 0;
+    let particulas = [];
+    let pieceSeq = 1;
+
+    let lastMetricsUpdate = 0;
+    let operadorBloqueado = false;
+
+    function novaPeca() {
+        return { id: pieceSeq++, createdAt: simTime };
+    }
+
+    function tempoComVariabilidade(baseSec) {
+        if(config.variabilidadePct <= 0) return baseSec;
+        const a = config.variabilidadePct / 100;
+        const fator = (1 - a) + Math.random() * (2 * a);
+        return clamp(baseSec * fator, baseSec * 0.4, baseSec * 3);
+    }
+
+    function demandaAtivaParaComecar() {
+        if(isPush) return true;
+        if(config.pullPolicy === 'A') return pedidosPendentes > 0;
+        // B
+        return kanbanPendentes > 0;
+    }
+
+    function podeAdicionarNoFinal() {
+        if(isPush) return true;
+        if(config.pullPolicy === 'A') return true; // não estoca; envia direto
+        // B: supermercado limitado
+        return final.length < config.capSupermercado;
+    }
+
+    function atualizarProblemas() {
+        const wipInter = buffers.reduce((s, b) => s + b.length, 0);
+        const wipTotal = wipInter + final.length;
+        const estresseMax = Math.max(...operadores.map(op => op.estresse));
+
+        dados.wip = wipTotal;
+        dados.producao = produzidoTotal;
+        dados.vendas = vendasTotal;
+        dados.quebras = pecasQuebradas;
+        dados.estresse = estresseMax;
+
+        const leadMedio = media(historico.lead.slice(-30));
+        dados.lead = leadMedio;
+
+        historico.wip.push(wipTotal);
+        historico.estresse.push(estresseMax);
+        historico.quebras = pecasQuebradas;
+        historico.producao = produzidoTotal;
+        historico.vendas = vendasTotal;
+
+        // Badges
+        const badges = [];
+        const badgeClass = isPush ? 'problema-badge' : 'beneficio-badge';
+
+        badges.push(`<div class="${badgeClass}">🧾 Pedidos: ${pedidosPendentes}</div>`);
+        if(!isPush && config.pullPolicy === 'B') badges.push(`<div class="${badgeClass}">🏷️ Kanban: ${kanbanPendentes}</div>`);
+        badges.push(`<div class="${badgeClass}">🛒 Vendas: ${vendasTotal}</div>`);
+        badges.push(`<div class="${badgeClass}">🏪 Acabado: ${final.length}</div>`);
+
+        if(isPush) {
+            if(wipTotal > 10) badges.push(`<div class="problema-badge">🌪️ WIP: ${wipTotal}</div>`);
+            if(pecasQuebradas > 0) badges.push(`<div class="problema-badge">💥 ${pecasQuebradas}</div>`);
+            if(estresseMax > 70) badges.push(`<div class="problema-badge">😰 Sobrecarga</div>`);
+        } else {
+            badges.push(`<div class="beneficio-badge">✅ Controlado</div>`);
+        }
+
+        document.getElementById(problemasId).innerHTML = badges.join('');
+
+        // Insight de bloqueio (pull)
+        if(!isPush && !operadorBloqueado) {
+            const cheio = buffers.some((b, idx) => idx < buffers.length-1 ? b.length >= config.limiteWIP : false);
+            if(cheio && !insightsJaMostrados.bloqueio) {
+                mostrarInsight('warning', 'Fluxo Parou por WIP!', `No puxado, o sistema para quando o buffer atinge o limite (${config.limiteWIP}).`);
+                insightsJaMostrados.bloqueio = true;
+                operadorBloqueado = true;
+            }
+        }
+
+        atualizarComparacao();
+    }
+
+    function step(dt) {
+        // ----------------------
+        // Cliente (Demanda / Takt)
+        // ----------------------
+        demandaTimer += dt;
+        while(demandaTimer >= config.taktSec) {
+            demandaTimer -= config.taktSec;
+
+            // chega 1 pedido
+            pedidosPendentes++;
+
+            // regra B: um "sinal" para repor (kanban) é necessário mesmo quando há falta de estoque
+            if(!isPush && config.pullPolicy === 'B') kanbanPendentes++;
+
+            // cliente tenta comprar 1 peça pronta (push e B)
+            if(final.length > 0) {
+                const p = final.shift();
+                vendasTotal++;
+                pedidosPendentes = Math.max(0, pedidosPendentes - 1);
+                const lead = simTime - p.createdAt;
+                historico.lead.push(lead);
+            }
+        }
+
+        // ----------------------
+        // Operadores
+        // ----------------------
+        const moveSpeed = 180; // px / seg simulado
+        const microStopRate = config.microStopPct > 0 ? (config.microStopPct / 100) : 0;
+
+        operadores.forEach((op, i) => {
+            // Estresse: no empurrado ele cresce com WIP e "correria"; no puxado tende a estabilizar
+            const wipTotal = buffers.reduce((s, b) => s + b.length, 0) + final.length;
+            const pressao = isPush ? clamp(wipTotal / 18, 0, 1) : 0;
+
+            if(isPush) {
+                if(op.estado === 'trabalhando' || op.estado === 'movendo') op.estresse = clamp(op.estresse + (0.5 + pressao) * dt * 20, 0, 100);
+                else op.estresse = clamp(op.estresse - 0.25 * dt * 20, 0, 100);
+            } else {
+                if(op.estado === 'trabalhando' || op.estado === 'movendo') op.estresse = clamp(op.estresse + 0.08 * dt * 20, 0, 60);
+                else op.estresse = clamp(op.estresse - 0.35 * dt * 20, 0, 60);
+            }
+
+            // ========== esperando ==========
+            if(op.estado === 'esperando') {
+                let podePegar = false;
+                let temSaida = true;
+
+                // capacidade de saída (buffers ou final)
+                if(i < lastIndex) {
+                    if(isPush) {
+                        temSaida = buffers[i].length < 250;
+                    } else {
+                        temSaida = buffers[i].length < config.limiteWIP;
+                    }
+                } else {
+                    // último operador
+                    if(!isPush && config.pullPolicy === 'B') temSaida = final.length < config.capSupermercado;
+                }
+
+                if(i === 0) {
+                    // Primeiro operador: no puxado, só começa se houver sinal de demanda
+                    podePegar = temSaida && (isPush ? true : demandaAtivaParaComecar());
+                } else {
+                    // Demais: precisa ter peça no buffer anterior
+                    podePegar = (buffers[i-1].length > 0) && temSaida;
+
+                    // Último operador (puxado) precisa de "permissão" (pedido/kanban)
+                    if(!isPush && i === lastIndex) {
+                        if(config.pullPolicy === 'A') podePegar = podePegar && (pedidosPendentes > 0);
+                        else podePegar = podePegar && (kanbanPendentes > 0);
+                    }
+                }
+
+                if(podePegar) {
+                    if(i === 0) op.peca = novaPeca();
+                    else op.peca = buffers[i-1].shift();
+
+                    op.temPeca = true;
+                    op.estado = 'trabalhando';
+                    op.progresso = 0;
+                    op.microStopRemaining = 0;
+                    op.cycleTarget = tempoComVariabilidade(op.tempoProcesso);
+                }
+            }
+
+            // ========== trabalhando ==========
+            if(op.estado === 'trabalhando') {
+                // microparada (avançado)
+                if(config.modo === 'advanced' && microStopRate > 0 && Math.random() < microStopRate * dt) {
+                    op.estado = 'microstop';
+                    op.microStopRemaining = config.microStopDurSec;
+                    particulas.push(new Particula(op.x, op.y - 45, 'micro'));
+                    return;
+                }
+
+                // bloqueio por WIP no puxado (olhar para frente)
+                if(!isPush && i < lastIndex) {
+                    const saidaCheia = buffers[i].length >= config.limiteWIP;
+                    if(saidaCheia) {
+                        // espera (não avança progresso)
+                        return;
+                    }
+                }
+
+                // bloqueio do último (B) se supermercado cheio
+                if(!isPush && i === lastIndex && config.pullPolicy === 'B' && final.length >= config.capSupermercado) {
+                    return;
+                }
+
+                op.progresso += dt;
+                op.animacaoBraco += 6 * dt;
+
+                if(isPush && Math.random() > 0.96 && op.estresse > 65) particulas.push(new Particula(op.x, op.y - 40, 'suor'));
+                if(isPush && Math.random() > 0.96 && buffers.some(b => b.length > 6)) particulas.push(new Particula(op.x + (Math.random()-0.5)*30, op.y, 'poeira'));
+
+                if(op.progresso >= op.cycleTarget) {
+                    op.estado = 'movendo';
+                    op.direcao = 1;
+                }
+            }
+
+            // ========== microstop ==========
+            if(op.estado === 'microstop') {
+                op.microStopRemaining -= dt;
+                if(op.microStopRemaining <= 0) op.estado = 'trabalhando';
+            }
+
+            // ========== movendo ==========
+            if(op.estado === 'movendo') {
+                const alvoX = (i < lastIndex) ? (estoquesPos[i].x - 35) : (estoqueFinalPos.x + 20);
+
+                if(op.x < alvoX) {
+                    op.x += moveSpeed * dt;
+                } else {
+                    // entrega a peça
+                    if(i < lastIndex) {
+                        // adiciona ao buffer i
+                        buffers[i].push(op.peca);
+
+                        // simular quebras por empilhamento no empurrado
+                        if(isPush && buffers[i].length > 7 && Math.random() > 0.75) {
+                            pecasQuebradas++;
+                            // remove aleatoriamente uma peça (quebrou)
+                            buffers[i].splice(Math.floor(Math.random() * buffers[i].length), 1);
+                            particulas.push(new Particula(estoquesPos[i].x, estoquesPos[i].y - 60, 'quebra'));
+                        }
+                    } else {
+                        // último operador: final ou envio
+                        if(!isPush && config.pullPolicy === 'A') {
+                            // make-to-order: entrega direta ao cliente (fecha 1 pedido)
+                            produzidoTotal++;
+                            vendasTotal++;
+                            pedidosPendentes = Math.max(0, pedidosPendentes - 1);
+
+                            if(op.peca) historico.lead.push(simTime - op.peca.createdAt);
+                        } else {
+                            // produz e joga no estoque final
+                            if(podeAdicionarNoFinal()) {
+                                final.push(op.peca);
+                                produzidoTotal++;
+
+                                if(!isPush && config.pullPolicy === 'B') {
+                                    kanbanPendentes = Math.max(0, kanbanPendentes - 1);
+                                }
+                            }
+                        }
+                    }
+
+                    op.peca = null;
+                    op.temPeca = false;
+                    op.estado = 'voltando';
+                    op.direcao = -1;
+                }
+            }
+
+            // ========== voltando ==========
+            if(op.estado === 'voltando') {
+                if(op.x > op.homeX) op.x -= moveSpeed * dt;
+                else {
+                    op.x = op.homeX;
+                    op.estado = 'esperando';
+                }
+            }
+        });
+
+        // partículas
+        particulas = particulas.filter(p => {
+            p.atualizar();
+            return p.vida > 0;
+        });
+
+        // atualizar visuais de quantidades
+        estoques.forEach((e, idx) => e.quantidade = buffers[idx].length);
+        estoqueFinal.quantidade = final.length;
+
+        // métrica local na UI (sempre total: buffers + final)
+        const wipInter = buffers.reduce((s, b) => s + b.length, 0);
+        const wipTotal = wipInter + final.length;
+        document.getElementById(wipId).textContent = wipTotal;
+        document.getElementById(prodId).textContent = produzidoTotal;
+        document.getElementById(quebrasId).textContent = pecasQuebradas;
+
+        // atualizar métricas agregadas ~2x/s
+        if(simTime - lastMetricsUpdate >= 0.5) {
+            lastMetricsUpdate = simTime;
+            atualizarProblemas();
+        }
+    }
+
+    function desenhar() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if(isPush) {
+            const wipTotal = buffers.reduce((s, b) => s + b.length, 0) + final.length;
+            if(wipTotal > 8) {
+                ctx.fillStyle = `rgba(150, 150, 150, ${Math.min(0.15, wipTotal * 0.01)})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        estoqueInicial.desenhar(ctx);
+        mesas.forEach(mesa => mesa.desenhar(ctx));
+        estoques.forEach(estoque => estoque.desenhar(ctx, isPush));
+        estoqueFinal.desenhar(ctx, isPush);
+
+        particulas.forEach(p => p.desenhar(ctx));
+        operadores.forEach(op => op.desenhar(ctx, isPush));
+    }
+
+    let lastFrame = performance.now();
+    function loop(ts) {
+        if(!simulacaoIniciada) return;
+
+        const realDt = (ts - lastFrame) / 1000;
+        lastFrame = ts;
+
+        if(!simulacaoPausada) {
+            const dt = clamp(realDt, 0, 0.05) * velocidadeSimulacao;
+            simTime += dt;
+            step(dt);
+        }
+
+        desenhar();
+        requestAnimationFrame(loop);
+    }
+
+    loop(performance.now());
+}
+
+// =====================
+// Inicialização
+// =====================
+window.onload = function() {
+    gerarCamposTempos(4);
+    resetarPadrao();
+};
+</script>
+
+</body>
+</html>
